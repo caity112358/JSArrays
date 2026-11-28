@@ -13,7 +13,7 @@ Test(newArray, incorrectSize) {
 }
 
 #define METHODFMT "Missing %s method on %zu byte element array"
-#define checkMethod(methodName) cr_expect(arr->methodName != NULL, METHODFMT, "methodName", *size)
+#define checkMethod(methodName) cr_expect(arr->methodName != NULL, METHODFMT, #methodName, *size)
 validSizeTest(newArray, methodChecks) {
 	JsArray arr = JsArrayNew(*size);
 	cr_assert(arr);
