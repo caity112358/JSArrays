@@ -232,7 +232,7 @@ static void sortHandler(ffi_cif* cif, void* ret, void** args, void* user_data) {
 }
 
 static JsArray sortingFunc(JsArray self, Comp comp) {
-	for (int i = 0; i < self->data->len - 1; i++) {
+	for (int i = 0; i + 1 < self->data->len; i++) {
 		int min = i;
 
 		for (int j = i + 1; j < self->data->len; j++)
@@ -290,10 +290,10 @@ static void concatHandler(ffi_cif* cif, void* ret, void** args, void* user_data)
 static JsArray concattingFunc(JsArray self, JsArray other) {
 	resizeTo(self, self->data->len + other->data->len);
 
-	int len = other->length();
+	int len = other->data->len;
 
 	for (int i = 0; i < len; i++)
-		self->append(other->get(i));
+		appendingFunc(self, gettingFunc(other, i));
 
 	return self;
 }
@@ -361,7 +361,7 @@ static JsArray cloningFunc(JsArray self) {
 	JsArray new = JsArrayNew(self->data->elementSize);
 	if (new == NULL) return NULL;
 
-	return new->concat(self);
+	return concattingFunc(new, self);
 }
 
 static void someHandler(ffi_cif* cif, void* ret, void** args, void* user_data) {
