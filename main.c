@@ -88,7 +88,7 @@ validSizeTest(append, valuesSurviveReallocation) {
 	for (int i = 0; i < 64; i++)
 		arr->append(i);
 
-	cr_expect(arr->get(0) == 127, "Element at index 1 does not survive reallocation");
+	cr_expect(arr->get(0) == 127, "Element at index 0 does not survive reallocation");
 
 	JsArrayFree(arr);
 }
@@ -145,7 +145,7 @@ validSizeTest(length, lengthOfLongArray) {
 	for (int i = 0; i < 1000000; i++)
 		arr->append(1);
 
-	cr_expect(arr->length() == 1000000, "Length of %zu byte element array after adding 1000000 elements is not 64", *size);
+	cr_expect(arr->length() == 1000000, "Length of %zu byte element array after adding 1000000 elements is not 1000000", *size);
 	JsArrayFree(arr);
 }
 
