@@ -236,12 +236,12 @@ static JsArray sortingFunc(JsArray self, Comp comp) {
 		int min = i;
 
 		for (int j = i + 1; j < self->data->len; j++)
-			if (comp(self->get(j), self->get(min))) min = j;
+			if (comp(gettingFunc(self, j), gettingFunc(self, min))) min = j;
 
 		if (min != i) {
-			int64_t temp = self->get(min);
-			self->set(min, self->get(i));
-			self->set(i, temp);
+			int64_t temp = gettingFunc(self, min);
+			settingFunc(self, min, gettingFunc(self, i));
+			settingFunc(self, i, temp);
 		}
 	}
 
@@ -260,7 +260,7 @@ static int64_t reducingFunc(JsArray self, Reduce reduce, int64_t start) {
 	int64_t accumulator = start;
 
 	for (int i = 0; i < self->data->len; i++)
-		accumulator = reduce(accumulator, self->get(i));
+		accumulator = reduce(accumulator, gettingFunc(self, i));
 
 	return accumulator;
 }
@@ -274,7 +274,7 @@ static void mapHandler(ffi_cif* cif, void* ret, void** args, void* user_data) {
 
 static JsArray mappingFunc(JsArray self, Map map) {
 	for (int i = 0; i < self->data->len; i++) {
-		self->set(i, map(self->get(i)));
+		settingFunc(self, i, map(gettingFunc(self, i)));
 	}
 
 	return self;
@@ -310,7 +310,7 @@ static int appendingFunc(JsArray self, int64_t item) {
 		resizeTo(self, self->data->cap * 2);
 	}
 
-	self->set(self->data->len++, item);
+	settingFunc(self, self->data->len++, item);
 
 	return self->data->len;
 }
@@ -329,7 +329,7 @@ static void printingFunc(JsArray self, char *preamble, char *separator, char *en
 
 	for (int i = 0; i < self->data->len; i++) {
 		if (i != 0) printf("%s", separator);
-		printElement(self, self->get(i));
+		printElement(self, gettingFunc(self, i));
 	}
 
 	printf("%s", end);
@@ -373,7 +373,7 @@ static void someHandler(ffi_cif* cif, void* ret, void** args, void* user_data) {
 
 static bool someFunc(JsArray self, Test test) {
 	for (int i = 0; i < self->data->len; i++) {
-		if (test(self->get(i))) return true;
+		if (test(gettingFunc(self, i))) return true;
 	}
 
 	return false;
@@ -388,7 +388,7 @@ static void everyHandler(ffi_cif* cif, void* ret, void** args, void* user_data) 
 
 static bool everyFunc(JsArray self, Test test) {
 	for (int i = 0; i < self->data->len; i++) {
-		if (!test(self->get(i))) return false;
+		if (!test(gettingFunc(self, i))) return false;
 	}
 
 	return true;
@@ -458,10 +458,10 @@ static void shufflingFunc(JsArray self) {
 	for (int i = len - 1; i > 0; i--) {
 		int index = rand() % (i + 1);
 
-		int64_t curr = self->get(i);
-		int64_t other = self->get(index);
+		int64_t curr = gettingFunc(self, i);
+		int64_t other = gettingFunc(self, index);
 
-		self->set(i, other);
-		self->set(index, curr);
+		settingFunc(self, i, other);
+		settingFunc(self, index, curr);
 	}
 }
