@@ -1,6 +1,8 @@
 #include "jsArrayTests.h"
 #include "jsArrays.h"
 #include <criterion/internal/assert.h>
+#include <criterion/internal/test.h>
+#include <stdint.h>
 
 validSizeTest(newArray, nullChecks) {
 	JsArray arr = JsArrayNew(*size);
@@ -271,11 +273,116 @@ validSizeTest(length, concatAddsLength) {
 	JsArrayFree(arr1);
 }
 
-/*
-get / set
-Get the first, middle, and last element
-Set then get returns the new value
-Set doesn't clobber neighbours
-Negative values come back sign-correct
-*/ 
+validSizeTest(getSet, getReturnsCorrectElements) {
+	JsArray arr = JsArrayNew(*size);
+	cr_assert(arr);
 
+	int8_t cArray[10] = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 };
+	for (int i = 0; i < 10; i++)
+		arr->append(cArray[i]);
+
+	for (int i = 0; i < 10; i++)
+		cr_expect(arr->get(i) == cArray[i], "Element at index %d is not returned correctly", i);
+
+	JsArrayFree(arr);
+}
+
+//  * Set then get returns the new value
+validSizeTest(getSet, setChangesValue) {
+	JsArray arr = JsArrayNew(*size);
+	cr_assert(arr);
+
+	int8_t cArray[10] = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 };
+	for (int i = 0; i < 10; i++)
+		arr->append(cArray[i]);
+
+	arr->set(5, 25);
+
+	cr_expect(arr->get(5) == 25, "Element after being set to 25 is not 25");
+
+	JsArrayFree(arr);
+}
+
+validSizeTest(getSet, setDoesntimpactNeighbours) {
+	JsArray arr = JsArrayNew(*size);
+	cr_assert(arr);
+
+	int8_t cArray[10] = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 };
+	for (int i = 0; i < 10; i++)
+		arr->append(cArray[i]);
+
+	arr->set(5, 25);
+
+	cr_expect(arr->get(4) == 5, "Set at index 5 changed index 4");
+	cr_expect(arr->get(6) == 7, "Set at index 5 changed index 6");
+
+	JsArrayFree(arr);
+}
+
+validSizeTest(getSet, signIsPreserved) {
+	JsArray arr = JsArrayNew(*size);
+	cr_assert(arr);
+
+	int8_t cArray[10] = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 };
+	for (int i = 0; i < 10; i++)
+		arr->append(-cArray[i]);
+
+	for (int i = 0; i < 10; i++)
+		cr_expect(arr->get(i) == -cArray[i], "Element at index %d does not have sign preserved", i);
+	
+	JsArrayFree(arr);
+}
+
+validSizeTest(getSet, getSetRespectNegativeIndex) {
+	JsArray arr = JsArrayNew(*size);
+	cr_assert(arr);
+
+	int8_t cArray[10] = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 };
+	for (int i = 0; i < 10; i++)
+		arr->append(cArray[i]);
+
+	cr_expect(arr->get(-1) == 10, "Get index -1 doesn't return the last element");
+	cr_expect(arr->get(-arr->length()) == 1, "Get index -length doesn't return the first element");
+
+	JsArrayFree(arr);
+}
+
+validSizeTest(getSet, outOfBoundsGet) {
+	JsArray arr = JsArrayNew(*size);
+	cr_assert(arr);
+
+	int8_t cArray[10] = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 };
+	for (int i = 0; i < 10; i++)
+		arr->append(cArray[i]);
+
+	cr_expect(arr->get(arr->length()) == 0, "Out of bounds get returns a non-zero result");
+	cr_expect(arr->get(-arr->length() - 1) == 0, "Out of bounds get returns a non-zero result");
+	
+	JsArrayFree(arr);
+}
+
+validSizeTest(getSet, outOfBoundsSet) {
+	JsArray arr = JsArrayNew(*size);
+	cr_assert(arr);
+
+	int8_t cArray[10] = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 };
+	for (int i = 0; i < 10; i++)
+		arr->append(cArray[i]);
+
+	arr->set(arr->length(), 1);
+	
+	for (int i = 0; i < 10; i++)
+		cr_expect(arr->get(i) == cArray[i], "Element at index %d is modified by out of bounds set", i);
+
+	JsArrayFree(arr);
+}
+
+validSizeTest(getSet, emptyArrayGet) {
+	JsArray arr = JsArrayNew(*size);
+	cr_assert(arr);
+
+	for (int i = 1 - 10; i < 10; i++)
+		cr_expect(arr->get(i) == 0, "Get on empty array returns a non-zero number");
+
+	JsArrayFree(arr);
+}
