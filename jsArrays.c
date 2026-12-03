@@ -353,10 +353,10 @@ static void cloneHandler(ffi_cif* cif UNUSED, void* ret, void** args UNUSED, voi
 }
 
 static JsArray cloningFunc(JsArray self) {
-	JsArray new = JsArrayNew(self->data->elementSize);
-	if (new == NULL) return NULL;
+	JsArray copy = JsArrayNew(self->data->elementSize);
+	if (copy == NULL) return NULL;
 
-	return concattingFunc(new, self);
+	return concattingFunc(copy, self); // NOLINT(readability-suspicious-call-argument)
 }
 
 static void someHandler(ffi_cif* cif UNUSED, void* ret, void** args, void* user_data) {

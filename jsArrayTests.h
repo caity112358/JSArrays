@@ -6,7 +6,7 @@
 ParameterizedTestParameters(suite_name, test_name) { \
 	return cr_make_param_array(size_t, validSizes, sizeof(validSizes) / sizeof(validSizes[0])); \
 } \
-ParameterizedTest(size_t *size, suite_name, test_name)
+ParameterizedTest(const size_t *size, suite_name, test_name)
 
 const size_t validSizes[4] = {
 	sizeof(int64_t),
