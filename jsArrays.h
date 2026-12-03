@@ -4,7 +4,6 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
-#include <sys/types.h>
 
 typedef struct jsArrayWrapper *JsArray;
 
@@ -30,15 +29,15 @@ typedef JsArray (*SortFunc)(Comp funcptr);
 typedef int64_t (*ReduceFunc)(Reduce funcptr, int64_t start);
 typedef JsArray (*MapFunc)(Map funcptr);
 typedef JsArray (*ConcatFunc)(JsArray other);
-typedef int (*AppendFunc)(int64_t item);
-typedef void (*PrintFunc)(char *preamble, char *separator, char *end);
+typedef size_t (*AppendFunc)(int64_t item);
+typedef void (*PrintFunc)(const char *preamble, const char *separator, const char *end);
 typedef int (*LengthFunc)(void);
 typedef JsArray (*CloneFunc)(void);
 typedef bool (*SomeFunc)(Test test);
 typedef bool (*EveryFunc)(Test test);
-typedef int64_t (*GetFunc)(int index);
-typedef void (*SetFunc)(int index, int64_t item);
-typedef void (*ShuffleFunc)(void);
+typedef int64_t (*GetFunc)(int64_t index);
+typedef void (*SetFunc)(int64_t index, int64_t item);
+typedef JsArray (*ShuffleFunc)(void);
 
 typedef struct jsArrayData *JsArrayData;
 
@@ -84,6 +83,6 @@ struct jsArrayWrapper {
 };
 
 JsArray JsArrayNew(size_t size);
-void JsArrayFree(JsArray jsArray);
+void JsArrayFree(JsArray self);
 
 #endif

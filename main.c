@@ -3,6 +3,8 @@
 #include <criterion/internal/assert.h>
 #include <criterion/internal/test.h>
 #include <stdint.h>
+#include <stdlib.h>
+#include <inttypes.h>
 
 validSizeTest(newArray, nullChecks) {
 	JsArray arr = JsArrayNew(*size);
@@ -19,7 +21,7 @@ Test(newArray, incorrectSize) {
 validSizeTest(newArray, methodChecks) {
 	JsArray arr = JsArrayNew(*size);
 	cr_assert(arr);
-	
+
 	checkMethod(sort);
 	checkMethod(reduce);
 	checkMethod(map);
@@ -42,7 +44,7 @@ validSizeTest(newArray, methodChecks) {
 validSizeTest(append, correctReturnVal) {
 	JsArray arr = JsArrayNew(*size);
 	cr_assert(arr);
-	
+
 	cr_expect(arr->append(1) == 1, "Incorrect return value on first append");
 	cr_expect(arr->append(1) == 2, "Incorrect return value on second append");
 	cr_expect(arr->append(1) == 3, "Incorrect return value on third append");
@@ -99,12 +101,12 @@ validSizeTest(append, supportsMillionAppends) {
 	JsArray arr = JsArrayNew(*size);
 	cr_assert(arr);
 
-	for (int i = 0; i < 1000000; i++) {
-		cr_expect(arr->append(i) == i + 1, "Incorrect element append at position %d", i);
+	for (int64_t i = 0; i < 1000000; i++) {
+		cr_expect((int64_t) arr->append(i) == i + 1, "Incorrect element append at position %" PRId64, i);
 	}
 
 	cr_expect(arr->length() == 1000000, "Array length is not 1000000");
-	
+
 	JsArrayFree(arr);
 }
 
@@ -136,7 +138,7 @@ validSizeTest(length, lengthBeforeAndAfterReallocation) {
 	cr_expect(arr->length() == 64, "Length of %zu byte element array after adding 64 elements is not 64", *size);
 	arr->append(1);
 	cr_expect(arr->length() == 65, "Length of %zu byte element array after adding 65 elements is not 65", *size);
-	
+
 	JsArrayFree(arr);
 }
 
@@ -159,11 +161,11 @@ validSizeTest(length, setDoesntChangeLength) {
 		arr->append(i);
 
 	int len = arr->length();
-	
+
 	arr->set(25, -25);
-	
+
 	cr_expect(arr->length() == len, "Set method changed array length");
-	
+
 	JsArrayFree(arr);
 }
 
@@ -177,7 +179,7 @@ validSizeTest(length, mapDoesntChangeLength) {
 	int len = arr->length();
 	arr->map(toNegative);
 	cr_expect(arr->length() == len, "Map method changed array length");
-	
+
 	JsArrayFree(arr);
 }
 
@@ -191,7 +193,7 @@ validSizeTest(length, reduceDoesntChangeLength) {
 	int len = arr->length();
 	arr->reduce(toSum, 0);
 	cr_expect(arr->length() == len, "Reduce method changed array length");
-	
+
 	JsArrayFree(arr);
 }
 
@@ -205,7 +207,7 @@ validSizeTest(length, sortDoesntChangeLength) {
 	int len = arr->length();
 	arr->sort(increasing);
 	cr_expect(arr->length() == len, "Sort method changed array length");
-	
+
 	JsArrayFree(arr);
 }
 
@@ -219,7 +221,7 @@ validSizeTest(length, printDoesntChangeLength) {
 	int len = arr->length();
 	arr->print("","","\n");
 	cr_expect(arr->length() == len, "Print method changed array length");
-	
+
 	JsArrayFree(arr);
 }
 
@@ -233,7 +235,7 @@ validSizeTest(length, shuffleDoesntChangeLength) {
 	int len = arr->length();
 	arr->shuffle();
 	cr_expect(arr->length() == len, "Shuffle method changed array length");
-	
+
 	JsArrayFree(arr);
 }
 
@@ -266,7 +268,7 @@ validSizeTest(length, concatAddsLength) {
 	int len2 = arr2->length();
 
 	arr1->concat(arr2);
-	
+
 	cr_expect(arr1->length() == len1 + len2, "Concat method didn't add length");
 
 	JsArrayFree(arr2);
@@ -287,7 +289,6 @@ validSizeTest(getSet, getReturnsCorrectElements) {
 	JsArrayFree(arr);
 }
 
-//  * Set then get returns the new value
 validSizeTest(getSet, setChangesValue) {
 	JsArray arr = JsArrayNew(*size);
 	cr_assert(arr);
@@ -329,7 +330,7 @@ validSizeTest(getSet, signIsPreserved) {
 
 	for (int i = 0; i < 10; i++)
 		cr_expect(arr->get(i) == -cArray[i], "Element at index %d does not have sign preserved", i);
-	
+
 	JsArrayFree(arr);
 }
 
@@ -357,7 +358,7 @@ validSizeTest(getSet, outOfBoundsGet) {
 
 	cr_expect(arr->get(arr->length()) == 0, "Out of bounds get returns a non-zero result");
 	cr_expect(arr->get(-arr->length() - 1) == 0, "Out of bounds get returns a non-zero result");
-	
+
 	JsArrayFree(arr);
 }
 
@@ -370,7 +371,7 @@ validSizeTest(getSet, outOfBoundsSet) {
 		arr->append(cArray[i]);
 
 	arr->set(arr->length(), 1);
-	
+
 	for (int i = 0; i < 10; i++)
 		cr_expect(arr->get(i) == cArray[i], "Element at index %d is modified by out of bounds set", i);
 

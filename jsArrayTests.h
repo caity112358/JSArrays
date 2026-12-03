@@ -8,11 +8,11 @@ ParameterizedTestParameters(suite_name, test_name) { \
 } \
 ParameterizedTest(size_t *size, suite_name, test_name)
 
-size_t validSizes[4] = {
+const size_t validSizes[4] = {
 	sizeof(int64_t),
 	sizeof(int32_t),
 	sizeof(int16_t),
-	sizeof(int8_t)
+	sizeof(int8_t),
 };
 
 bool increasing(int64_t a, int64_t b) {return a < b; }

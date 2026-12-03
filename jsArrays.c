@@ -7,13 +7,6 @@
 #include <stdint.h>
 #include <inttypes.h>
 
-typedef enum {
-	BYTES8 = 8,
-	BYTES4 = 4,
-	BYTES2 = 2,
-	BYTES1 = 1
-} ElementSize;
-
 typedef union {
 	int64_t bits64;
 	int32_t bits32[2];
@@ -23,35 +16,36 @@ typedef union {
 
 typedef enum {
 	FAILURE,
-	SUCCESS
+	SUCCESS,
 } Result;
 
 static bool validSize(size_t size);
 static Result setupMethod(JsArray self, int i);
-static void resize(JsArray jsArray);
-static void resizeTo(JsArray jsArray, size_t size);
+static void resize(JsArray self);
+static void resizeTo(JsArray self, size_t size);
 
-static void xerrorOut(char *message);
+static void xerrorOut(const char *message);
 
-static void sortHandler(ffi_cif* cif, void* ret, void** args, void* user_data);
-static void reduceHandler(ffi_cif* cif, void* ret, void** args, void* user_data);
-static void mapHandler(ffi_cif* cif, void* ret, void** args, void* user_data);
-static void concatHandler(ffi_cif* cif, void* ret, void** args, void* user_data);
-static void appendHandler(ffi_cif* cif, void* ret, void** args, void* user_data);
-static void printHandler(ffi_cif* cif, void* ret, void** args, void* user_data);
-static void lengthHandler(ffi_cif* cif, void* ret, void** args, void* user_data);
-static void cloneHandler(ffi_cif* cif, void* ret, void** args, void* user_data);
-static void someHandler(ffi_cif* cif, void* ret, void** args, void* user_data);
-static void everyHandler(ffi_cif* cif, void* ret, void** args, void* user_data);
-static void getHandler(ffi_cif* cif, void* ret, void** args, void* user_data);
-static void setHandler(ffi_cif* cif, void* ret, void** args, void* user_data);
+#define UNUSED __attribute__((unused))
+static void sortHandler(ffi_cif* cif UNUSED, void* ret, void** args, void* user_data);
+static void reduceHandler(ffi_cif* cif UNUSED, void* ret, void** args, void* user_data);
+static void mapHandler(ffi_cif* cif UNUSED, void* ret, void** args, void* user_data);
+static void concatHandler(ffi_cif* cif UNUSED, void* ret, void** args, void* user_data);
+static void appendHandler(ffi_cif* cif UNUSED, void* ret, void** args, void* user_data);
+static void printHandler(ffi_cif* cif UNUSED, void* ret UNUSED, void** args, void* user_data);
+static void lengthHandler(ffi_cif* cif UNUSED, void* ret, void** args UNUSED, void* user_data);
+static void cloneHandler(ffi_cif* cif UNUSED, void* ret, void** args, void* user_data);
+static void someHandler(ffi_cif* cif UNUSED, void* ret, void** args, void* user_data);
+static void everyHandler(ffi_cif* cif UNUSED, void* ret, void** args, void* user_data);
+static void getHandler(ffi_cif* cif UNUSED, void* ret, void** args, void* user_data);
+static void setHandler(ffi_cif* cif UNUSED, void* ret UNUSED, void** args, void* user_data);
 
 static JsArray sortingFunc(JsArray self, Comp comp);
 static int64_t reducingFunc(JsArray self, Reduce reduce, int64_t start);
 static JsArray mappingFunc(JsArray self, Map map);
 static JsArray concattingFunc(JsArray self, JsArray other);
 
-static int appendingFunc(JsArray self, int64_t item);
+static size_t appendingFunc(JsArray self, int64_t item);
 
 static void printingFunc(JsArray self, char *preamble, char *separator, char *end);
 static void printElement(JsArray self, int64_t item);
@@ -61,19 +55,19 @@ static JsArray cloningFunc(JsArray self);
 static bool someFunc(JsArray self, Test test);
 static bool everyFunc(JsArray self, Test test);
 
-static int64_t gettingFunc(JsArray self, int index);
-static void settingFunc(JsArray self, int index, int64_t item);
+static int64_t gettingFunc(JsArray self, size_t index);
+static void settingFunc(JsArray self, size_t index, int64_t item);
 
-static bool normalizeIndex(JsArray self, int *index);
+static bool normalizeIndex(JsArray self, int64_t *index);
 
-static void shuffleHandler(ffi_cif* cif, void* ret, void** args, void* user_data);
+static void shuffleHandler(ffi_cif* cif UNUSED, void* ret, void** args, void* user_data);
 static void shufflingFunc(JsArray self);
 
 typedef void (*HandlerFunc)(ffi_cif* cif, void* ret, void** args, void* user_data);
 
 struct jsArrayData {
 	Element *arr;
-	ElementSize elementSize;
+	size_t elementSize;
 	size_t len, cap;
 	ffi_closure **closures;
 	ffi_cif *cifs;
@@ -82,7 +76,7 @@ struct jsArrayData {
 enum { M_SORT, M_REDUCE, M_MAP, M_CONCAT, M_APPEND, M_PRINT, M_LENGTH, M_CLONE, M_SOME, M_EVERY, M_GET, M_SET, M_SHUFFLE, NUM_METHODS };
 
 typedef struct {
-	int nargs;
+	unsigned int nargs;
 	ffi_type *rtype;
 	ffi_type **atypes;
 	HandlerFunc handler;
@@ -99,13 +93,13 @@ static ffi_type *printArgTypes[] = { &ffi_type_pointer, &ffi_type_pointer, &ffi_
 #define cloneArgTypes   NULL
 static ffi_type *someArgTypes[] = { &ffi_type_pointer };
 static ffi_type *everyArgTypes[] = { &ffi_type_pointer };
-static ffi_type *getArgTypes[] = { &ffi_type_sint };
-static ffi_type *setArgTypes[] = { &ffi_type_sint, &ffi_type_sint64 };
+static ffi_type *getArgTypes[] = { &ffi_type_sint64 };
+static ffi_type *setArgTypes[] = { &ffi_type_sint64, &ffi_type_sint64 };
 #define shuffleArgTypes NULL
 
 #define FUNCDATA(method_name, n, r) { \
-	.nargs = n, \
-	.rtype = r, \
+	.nargs = (n), \
+	.rtype = (r), \
 	.atypes = method_name##ArgTypes, \
 	.handler = method_name##Handler, \
 	.offset = offsetof(struct jsArrayWrapper, method_name) \
@@ -116,7 +110,7 @@ static FuncData funcData[NUM_METHODS] = {
 	[M_REDUCE]	= FUNCDATA(reduce, 2, &ffi_type_sint64),
 	[M_MAP]		= FUNCDATA(map, 1, &ffi_type_pointer),
 	[M_CONCAT]	= FUNCDATA(concat, 1, &ffi_type_pointer),
-	[M_APPEND]	= FUNCDATA(append, 1, &ffi_type_sint),
+	[M_APPEND]	= FUNCDATA(append, 1, &ffi_type_uint64),
 	[M_PRINT]	= FUNCDATA(print, 3, &ffi_type_void),
 	[M_LENGTH]	= FUNCDATA(length, 0, &ffi_type_sint),
 	[M_CLONE]	= FUNCDATA(clone, 0, &ffi_type_pointer),
@@ -124,7 +118,7 @@ static FuncData funcData[NUM_METHODS] = {
 	[M_EVERY]	= FUNCDATA(every, 1, &ffi_type_uint8),
 	[M_GET]		= FUNCDATA(get, 1, &ffi_type_sint64),
 	[M_SET]		= FUNCDATA(set, 2, &ffi_type_void),
-	[M_SHUFFLE]	= FUNCDATA(shuffle, 0, &ffi_type_void)
+	[M_SHUFFLE]	= FUNCDATA(shuffle, 0, &ffi_type_pointer),
 };
 
 #undef FUNCDATA
@@ -144,7 +138,7 @@ JsArray JsArrayNew(size_t size) {
 	self->data->cap = 8 / size;
 	self->data->elementSize = size;
 
-	self->data->closures = calloc(NUM_METHODS, sizeof(ffi_closure *));
+	self->data->closures = (ffi_closure **) calloc(NUM_METHODS, sizeof(ffi_closure *));
 	self->data->cifs = calloc(NUM_METHODS, sizeof(ffi_cif));
 	if (!self->data->closures || !self->data->cifs) goto fail;
 
@@ -159,7 +153,7 @@ fail:
 }
 
 static bool validSize(size_t size) {
-	return size == BYTES8 || size == BYTES4 || size == BYTES2 || size == BYTES1;
+	return (bool) (size == sizeof(int64_t) || size == sizeof(int32_t) || size == sizeof(int16_t) || size == sizeof(int8_t));
 }
 
 static Result setupMethod(JsArray self, int i) {
@@ -176,7 +170,7 @@ static Result setupMethod(JsArray self, int i) {
 	)
 		return FAILURE;
 
-	*(void **)((char *)self + data.offset) = code;
+	*(void **)((uint8_t *)self + data.offset) = code;
 
 	return SUCCESS;
 }
@@ -192,12 +186,14 @@ static void resizeTo(JsArray self, size_t size) {
 }
 
 static void resize(JsArray self) {
-	self->data->arr = realloc(self->data->arr, self->data->cap * self->data->elementSize);
+	void *newBuffer = realloc(self->data->arr, self->data->cap * self->data->elementSize);
 
-	if (self->data->arr == NULL) {
+	if (newBuffer == NULL) {
 		fprintf(stderr, "Bad realloc");
 		abort();
 	}
+
+	self->data->arr = newBuffer;
 }
 
 void JsArrayFree(JsArray self) {
@@ -210,21 +206,20 @@ void JsArrayFree(JsArray self) {
 			if(self->data->closures[i])
 				ffi_closure_free(self->data->closures[i]);
 
-	if (self->data->closures) free(self->data->closures);
+	if (self->data->closures) free((void *) self->data->closures);
 	if (self->data->cifs) free(self->data->cifs);
 	free(self->data);
 
 free_end:
 	free(self);
-	return;
 }
 
-static void xerrorOut(char *message) {
+static void xerrorOut(const char *message) {
 	fprintf(stderr, "%s\n", message);
 	abort();
 }
 
-static void sortHandler(ffi_cif* cif, void* ret, void** args, void* user_data) {
+static void sortHandler(ffi_cif* cif UNUSED, void* ret, void** args, void* user_data) {
 	JsArray self = user_data;
 	Comp cmp = *(Comp*)args[0];
 
@@ -232,10 +227,10 @@ static void sortHandler(ffi_cif* cif, void* ret, void** args, void* user_data) {
 }
 
 static JsArray sortingFunc(JsArray self, Comp comp) {
-	for (int i = 0; i + 1 < self->data->len; i++) {
-		int min = i;
+	for (size_t i = 0; i + 1 < self->data->len; i++) {
+		size_t min = i;
 
-		for (int j = i + 1; j < self->data->len; j++)
+		for (size_t j = i + 1; j < self->data->len; j++)
 			if (comp(gettingFunc(self, j), gettingFunc(self, min))) min = j;
 
 		if (min != i) {
@@ -248,7 +243,7 @@ static JsArray sortingFunc(JsArray self, Comp comp) {
 	return self;
 }
 
-static void reduceHandler(ffi_cif* cif, void* ret, void** args, void* user_data) {
+static void reduceHandler(ffi_cif* cif UNUSED, void* ret, void** args, void* user_data) {
 	JsArray self = user_data;
 	Reduce reduce = *(Reduce*) args[0];
 	int64_t start = *(int64_t *) args[1];
@@ -259,13 +254,13 @@ static void reduceHandler(ffi_cif* cif, void* ret, void** args, void* user_data)
 static int64_t reducingFunc(JsArray self, Reduce reduce, int64_t start) {
 	int64_t accumulator = start;
 
-	for (int i = 0; i < self->data->len; i++)
+	for (unsigned int i = 0; i < self->data->len; i++)
 		accumulator = reduce(accumulator, gettingFunc(self, i));
 
 	return accumulator;
 }
 
-static void mapHandler(ffi_cif* cif, void* ret, void** args, void* user_data) {
+static void mapHandler(ffi_cif* cif UNUSED, void* ret, void** args, void* user_data) {
 	JsArray self = user_data;
 	Map map = *(Map *) args[0];
 
@@ -273,14 +268,14 @@ static void mapHandler(ffi_cif* cif, void* ret, void** args, void* user_data) {
 }
 
 static JsArray mappingFunc(JsArray self, Map map) {
-	for (int i = 0; i < self->data->len; i++) {
+	for (size_t i = 0; i < self->data->len; i++) {
 		settingFunc(self, i, map(gettingFunc(self, i)));
 	}
 
 	return self;
 }
 
-static void concatHandler(ffi_cif* cif, void* ret, void** args, void* user_data) {
+static void concatHandler(ffi_cif* cif UNUSED, void* ret, void** args, void* user_data) {
 	JsArray self = user_data;
 	JsArray other = *(JsArray *) args[0];
 
@@ -290,22 +285,22 @@ static void concatHandler(ffi_cif* cif, void* ret, void** args, void* user_data)
 static JsArray concattingFunc(JsArray self, JsArray other) {
 	resizeTo(self, self->data->len + other->data->len);
 
-	int len = other->data->len;
+	size_t len = other->data->len;
 
-	for (int i = 0; i < len; i++)
+	for (size_t i = 0; i < len; i++)
 		appendingFunc(self, gettingFunc(other, i));
 
 	return self;
 }
 
-static void appendHandler(ffi_cif* cif, void* ret, void** args, void* user_data) {
+static void appendHandler(ffi_cif* cif UNUSED, void* ret, void** args, void* user_data) {
 	JsArray self = user_data;
 	int64_t item = *(int64_t *) args[0];
 
-	*(ffi_sarg*) ret = appendingFunc(self, item);
+	*(size_t *) ret = appendingFunc(self, item);
 }
 
-static int appendingFunc(JsArray self, int64_t item) {
+static size_t appendingFunc(JsArray self, int64_t item) {
 	if (self->data->len >= self->data->cap) {
 		resizeTo(self, self->data->cap * 2);
 	}
@@ -315,7 +310,7 @@ static int appendingFunc(JsArray self, int64_t item) {
 	return self->data->len;
 }
 
-static void printHandler(ffi_cif* cif, void* ret, void** args, void* user_data) {
+static void printHandler(ffi_cif* cif UNUSED, void* ret UNUSED, void** args, void* user_data) {
 	JsArray self = user_data;
 	char *preamble = *(char **) args[0];
 	char *separator = *(char **) args[1];
@@ -327,7 +322,7 @@ static void printHandler(ffi_cif* cif, void* ret, void** args, void* user_data) 
 static void printingFunc(JsArray self, char *preamble, char *separator, char *end) {
 	printf("%s", preamble);
 
-	for (int i = 0; i < self->data->len; i++) {
+	for (size_t i = 0; i < self->data->len; i++) {
 		if (i != 0) printf("%s", separator);
 		printElement(self, gettingFunc(self, i));
 	}
@@ -337,21 +332,21 @@ static void printingFunc(JsArray self, char *preamble, char *separator, char *en
 
 static void printElement(JsArray self, int64_t item) {
 	switch (self->data->elementSize) {
-		case BYTES8: printf("%" PRId64, item); break;
-		case BYTES4: printf("%" PRId32, (int32_t) item); break;
-		case BYTES2: printf("%" PRId16, (int16_t) item); break;
-		case BYTES1: printf("%" PRId8, (int8_t) item); break;
+		case sizeof(int64_t): printf("%" PRId64, item); break;
+		case sizeof(int32_t): printf("%" PRId32, (int32_t) item); break;
+		case sizeof(int16_t): printf("%" PRId16, (int16_t) item); break;
+		case sizeof(int8_t): printf("%" PRId8, (int8_t) item); break;
 		default: xerrorOut("Failed print");
 	}
 }
 
-static void lengthHandler(ffi_cif* cif, void* ret, void** args, void* user_data) {
+static void lengthHandler(ffi_cif* cif UNUSED, void* ret, void** args UNUSED, void* user_data) {
 	JsArray self = user_data;
 
-	*(ffi_sarg*) ret = self->data->len;
+	*(ffi_arg*) ret = self->data->len;
 }
 
-static void cloneHandler(ffi_cif* cif, void* ret, void** args, void* user_data) {
+static void cloneHandler(ffi_cif* cif UNUSED, void* ret, void** args UNUSED, void* user_data) {
 	JsArray self = user_data;
 
 	*(JsArray*) ret = cloningFunc(self);
@@ -364,99 +359,102 @@ static JsArray cloningFunc(JsArray self) {
 	return concattingFunc(new, self);
 }
 
-static void someHandler(ffi_cif* cif, void* ret, void** args, void* user_data) {
+static void someHandler(ffi_cif* cif UNUSED, void* ret, void** args, void* user_data) {
 	JsArray self = user_data;
 	Test test = *(Test *) args[0];
 
-	*(ffi_arg*) ret =  someFunc(self, test);
+	*(ffi_arg *) ret = (ffi_arg) someFunc(self, test);
 }
 
 static bool someFunc(JsArray self, Test test) {
-	for (int i = 0; i < self->data->len; i++) {
+	for (size_t i = 0; i < self->data->len; i++) {
 		if (test(gettingFunc(self, i))) return true;
 	}
 
 	return false;
 }
 
-static void everyHandler(ffi_cif* cif, void* ret, void** args, void* user_data) {
+static void everyHandler(ffi_cif* cif UNUSED, void* ret, void** args, void* user_data) {
 	JsArray self = user_data;
 	Test test = *(Test *) args[0];
 
-	*(ffi_arg*) ret = everyFunc(self, test);
+	*(ffi_arg*) ret = (ffi_arg) everyFunc(self, test);
 }
 
 static bool everyFunc(JsArray self, Test test) {
-	for (int i = 0; i < self->data->len; i++) {
+	for (size_t i = 0; i < self->data->len; i++) {
 		if (!test(gettingFunc(self, i))) return false;
 	}
 
 	return true;
 }
 
-static void getHandler(ffi_cif* cif, void* ret, void** args, void* user_data) {
+static void getHandler(ffi_cif* cif UNUSED, void* ret, void** args, void* user_data) {
 	JsArray self = user_data;
-	int index = *(int *) args[0];
+	int64_t index = *(int64_t *) args[0];
 
-	*(int64_t *) ret = gettingFunc(self, index);
+	if (!normalizeIndex(self, &index))
+		*(int64_t *) ret = 0;
+	else
+		*(int64_t *) ret = gettingFunc(self, (size_t) index);
 }
 
-static int64_t gettingFunc(JsArray self, int index) {
-	if (!normalizeIndex(self, &index)) return 0;
-
+static int64_t gettingFunc(JsArray self, size_t index) {
 	switch (self->data->elementSize) {
-		case BYTES8: return self->data->arr[index].bits64; break;
-		case BYTES4: return self->data->arr[index / 2].bits32[index % 2]; break;
-		case BYTES2: return self->data->arr[index / 4].bits16[index % 4]; break;
-		case BYTES1: return self->data->arr[index / 8].bits8[index % 8]; break;
+		case sizeof(int64_t): return self->data->arr[index].bits64; break;
+		case sizeof(int32_t): return self->data->arr[index / 2].bits32[index % 2]; break;
+		case sizeof(int16_t): return self->data->arr[index / 4].bits16[index % 4]; break;
+		case sizeof(int8_t): return self->data->arr[index / 8].bits8[index % 8]; break;
 		default: xerrorOut("Failed get");
 	}
 
 	return 0;
 }
 
-static void setHandler(ffi_cif* cif, void* ret, void** args, void* user_data) {
+static void setHandler(ffi_cif* cif UNUSED, void* ret UNUSED, void** args, void* user_data) {
 	JsArray self = user_data;
-	int index = *(int *) args[0];
+	int64_t index = *(int64_t *) args[0];
 	int64_t item = *(int64_t *) args[1];
 
-	settingFunc(self, index, item);
+	if (normalizeIndex(self, &index))
+		settingFunc(self, (size_t) index, item);
 }
 
-static void settingFunc(JsArray self, int index, int64_t item) {
-	if (!normalizeIndex(self, &index)) return;
-
+static void settingFunc(JsArray self, size_t index, int64_t item) {
 	switch (self->data->elementSize) {
-		case BYTES8: self->data->arr[index].bits64 = item; break;
-		case BYTES4: self->data->arr[index / 2].bits32[index % 2] = item; break;
-		case BYTES2: self->data->arr[index / 4].bits16[index % 4] = item; break;
-		case BYTES1: self->data->arr[index / 8].bits8[index % 8] = item; break;
+		case sizeof(int64_t): self->data->arr[index].bits64 = item; break;
+		case sizeof(int32_t): self->data->arr[index / 2].bits32[index % 2] = (int32_t) item; break;
+		case sizeof(int16_t): self->data->arr[index / 4].bits16[index % 4] = (int16_t) item; break;
+		case sizeof(int8_t): self->data->arr[index / 8].bits8[index % 8] = (int8_t) item; break;
 		default: xerrorOut("Failed set");
 	}
 }
 
-static bool normalizeIndex(JsArray self, int *index) {
-	long i = *index;
-	long len = self->data->len;
+static bool normalizeIndex(JsArray self, int64_t *index) {
+	int64_t i = *index;
+	size_t len = self->data->len;
 
-	if (i < 0) i += len;
-	if (i < 0 || i >= len) return false;
+	if (i < 0) i += (int64_t) len;
+	if (i < 0 || (size_t) i >= len) return false;
 
-	*index = (int) i;
+	*index = i;
 	return true;
 }
 
-static void shuffleHandler(ffi_cif* cif, void* ret, void** args, void* user_data) {
+static void shuffleHandler(ffi_cif* cif UNUSED, void* ret, void** args UNUSED, void* user_data) {
 	JsArray self = user_data;
 
-	shufflingFunc(self);
+	if (self->data->len >= 2)
+		shufflingFunc(self);
+
+	*(JsArray *) ret = self;
 }
 
 static void shufflingFunc(JsArray self) {
-	int len = self->data->len;
+	size_t len = self->data->len;
 
-	for (int i = len - 1; i > 0; i--) {
-		int index = rand() % (i + 1);
+	for (size_t i = len - 1; i > 0; i--) {
+		size_t index = (size_t) rand() % (i + 1);
 
 		int64_t curr = gettingFunc(self, i);
 		int64_t other = gettingFunc(self, index);
