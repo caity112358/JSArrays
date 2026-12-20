@@ -34,7 +34,7 @@ static void concatHandler(ffi_cif* cif UNUSED, void* ret, void** args, void* use
 static void appendHandler(ffi_cif* cif UNUSED, void* ret, void** args, void* user_data);
 static void printHandler(ffi_cif* cif UNUSED, void* ret UNUSED, void** args, void* user_data);
 static void lengthHandler(ffi_cif* cif UNUSED, void* ret, void** args UNUSED, void* user_data);
-static void cloneHandler(ffi_cif* cif UNUSED, void* ret, void** args, void* user_data);
+static void cloneHandler(ffi_cif* cif UNUSED, void* ret, void** args UNUSED, void* user_data);
 static void someHandler(ffi_cif* cif UNUSED, void* ret, void** args, void* user_data);
 static void everyHandler(ffi_cif* cif UNUSED, void* ret, void** args, void* user_data);
 static void getHandler(ffi_cif* cif UNUSED, void* ret, void** args, void* user_data);
@@ -63,8 +63,6 @@ static bool normalizeIndex(JsArray self, int64_t *index);
 static void shuffleHandler(ffi_cif* cif UNUSED, void* ret, void** args, void* user_data);
 static void shufflingFunc(JsArray self);
 
-typedef void (*HandlerFunc)(ffi_cif* cif, void* ret, void** args, void* user_data);
-
 struct jsArrayData {
 	Element *arr;
 	size_t elementSize;
@@ -75,6 +73,8 @@ struct jsArrayData {
 
 enum { M_SORT, M_REDUCE, M_MAP, M_CONCAT, M_APPEND, M_PRINT, M_LENGTH, M_CLONE, M_SOME, M_EVERY, M_GET, M_SET, M_SHUFFLE, NUM_METHODS };
 
+typedef void (*HandlerFunc)(ffi_cif* cif, void* ret, void** args, void* user_data);
+
 typedef struct {
 	unsigned int nargs;
 	ffi_type *rtype;
@@ -83,19 +83,19 @@ typedef struct {
 	size_t offset;
 } FuncData;
 
-static ffi_type *sortArgTypes[] = { &ffi_type_pointer };
-static ffi_type *reduceArgTypes[] = { &ffi_type_pointer, &ffi_type_sint64 };
-static ffi_type *mapArgTypes[] = { &ffi_type_pointer };
-static ffi_type *concatArgTypes[] = { &ffi_type_pointer };
-static ffi_type *appendArgTypes[] = { &ffi_type_sint64 };
-static ffi_type *printArgTypes[] = { &ffi_type_pointer, &ffi_type_pointer, &ffi_type_pointer };
-#define lengthArgTypes  NULL
-#define cloneArgTypes   NULL
-static ffi_type *someArgTypes[] = { &ffi_type_pointer };
-static ffi_type *everyArgTypes[] = { &ffi_type_pointer };
-static ffi_type *getArgTypes[] = { &ffi_type_sint64 };
-static ffi_type *setArgTypes[] = { &ffi_type_sint64, &ffi_type_sint64 };
-#define shuffleArgTypes NULL
+static ffi_type *sortArgTypes[]		= 	{ &ffi_type_pointer };
+static ffi_type *reduceArgTypes[]	= 	{ &ffi_type_pointer, &ffi_type_sint64 };
+static ffi_type *mapArgTypes[]		= 	{ &ffi_type_pointer };
+static ffi_type *concatArgTypes[]	= 	{ &ffi_type_pointer };
+static ffi_type *appendArgTypes[]	= 	{ &ffi_type_sint64 };
+static ffi_type *printArgTypes[]	= 	{ &ffi_type_pointer, &ffi_type_pointer, &ffi_type_pointer };
+#define lengthArgTypes				NULL
+#define cloneArgTypes				NULL
+static ffi_type *someArgTypes[]		= 	{ &ffi_type_pointer };
+static ffi_type *everyArgTypes[]	= 	{ &ffi_type_pointer };
+static ffi_type *getArgTypes[]		= 	{ &ffi_type_sint64 };
+static ffi_type *setArgTypes[]		= 	{ &ffi_type_sint64, &ffi_type_sint64 };
+#define shuffleArgTypes				NULL
 
 #define FUNCDATA(method_name, n, r) { \
 	.nargs = (n), \
