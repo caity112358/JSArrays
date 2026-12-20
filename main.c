@@ -383,7 +383,33 @@ validSizeTest(getSet, emptyArrayGet) {
 	cr_assert(arr);
 
 	for (int i = 1 - 10; i < 10; i++)
-		cr_expect(arr->get(i) == 0, "Get on empty array returns a non-zero number");
+		cr_expect(arr->get(i) == 0, "`get` on empty array returns a non-zero number");
 
+	JsArrayFree(arr);
+}
+
+Test(getSet, pointerElementsUnchanged) {
+	JsArray arr = JsArrayNew(sizeof(intptr_t));
+	cr_assert(arr);
+
+	int y = rand();
+	int x = y;
+	
+	arr->append((intptr_t) &x);
+
+	cr_expect((int *) arr->get(0) == &x, "Pointer value received from `get` is not address of x");
+	cr_expect(*(int *) arr->get(0) == y, "Value at pointer address is changed");
+
+	JsArrayFree(arr);
+}
+
+validSizeTest(map, mapOnEmptyArrayDoesNothing) {
+	JsArray arr = JsArrayNew(*size);
+	cr_assert(arr);
+
+	cr_expect(arr->length() == 0);
+	arr->map(toNegative);
+	cr_expect(arr->length() == 0);
+	
 	JsArrayFree(arr);
 }
